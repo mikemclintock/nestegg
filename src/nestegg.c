@@ -3167,11 +3167,13 @@ nestegg_track_video_params(nestegg * ctx, unsigned int track,
   if (ne_get_uint(entry->video.alpha_mode, &value) == 0)
     params->alpha_mode = value;
 
-  if (ne_get_uint(entry->video.pixel_width, &value) != 0)
+  /* PixelWidth and PixelHeight are mandatory with range "not 0"
+     (RFC 9559); an explicit zero is as unusable as a missing element. */
+  if (ne_get_uint(entry->video.pixel_width, &value) != 0 || value == 0)
     return -1;
   params->width = value;
 
-  if (ne_get_uint(entry->video.pixel_height, &value) != 0)
+  if (ne_get_uint(entry->video.pixel_height, &value) != 0 || value == 0)
     return -1;
   params->height = value;
 
@@ -3195,10 +3197,14 @@ nestegg_track_video_params(nestegg * ctx, unsigned int track,
      DisplayUnit is 0; nestegg reports the uncropped size. */
   value = params->width;
   ne_get_uint(entry->video.display_width, &value);
+  if (value == 0)
+    return -1;
   params->display_width = value;
 
   value = params->height;
   ne_get_uint(entry->video.display_height, &value);
+  if (value == 0)
+    return -1;
   params->display_height = value;
 
   if (ne_get_uint(entry->video.colour.matrix_coefficients, &value) == 0)
@@ -3294,14 +3300,20 @@ nestegg_track_audio_params(nestegg * ctx, unsigned int track,
 
   ne_get_float(entry->audio.sampling_frequency, &params->rate);
 
-  if (ne_get_uint(entry->audio.channels, &value) == 0)
+  /* Channels and BitDepth likewise have range "not 0" (RFC 9559). */
+  if (ne_get_uint(entry->audio.channels, &value) == 0) {
+    if (value == 0)
+      return -1;
     params->channels = value;
+  }
 
   /* BitDepth has no declared default; 16 is nestegg API policy.  The
      descriptor marks it DESC_FLAG_ACCESSOR_DEFAULT so that a zero-length
      BitDepth reads back as 16 too, rather than as an out-of-range 0. */
   value = 16;
   ne_get_uint(entry->audio.bit_depth, &value);
+  if (value == 0)
+    return -1;
   params->depth = value;
 
   if (ne_get_uint(entry->codec_delay, &value) == 0)
